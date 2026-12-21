@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0f1d">
+<meta name="description" content="Flux Flowchart Studio — a local-first flowchart maker with native canvas scrolling and node-only drag interactions.">
+<title>Flux — Flowchart Studio</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#080d18; --panel:#0d1422; --panel-2:#101a2a; --surface:#111c2e;
+    --line:#223148; --line-soft:#1a273a; --text:#edf4ff; --muted:#8d9bb2;
+    --cyan:#00e5ff; --blue:#4facfe; --green:#47e6a1; --amber:#ffbf69; --red:#ff6d83;
+    --radius:13px; --shadow:0 14px 40px rgba(0,0,0,.23);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{overflow:hidden;font-size:13px}
+  button,input,textarea,select{font:inherit}
+  button{color:inherit;cursor:pointer}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .app{height:100%;min-height:520px;display:flex;flex-direction:column;background:radial-gradient(ellipse at 48% -20%,rgba(0,229,255,.055),transparent 47%),var(--bg)}
+  .topbar{height:64px;flex:0 0 64px;display:flex;align-items:center;gap:18px;padding:0 21px;border-bottom:1px solid var(--line-soft);background:rgba(10,15,29,.88);z-index:10}
+  .brand{display:flex;align-items:center;gap:10px;min-width:204px}
+  .brand-mark{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(140deg,rgba(0,229,255,.2),rgba(79,172,254,.08));border:1px solid rgba(0,229,255,.42);box-shadow:0 0 23px rgba(0,229,255,.08);color:var(--cyan)}
+  .brand-mark svg{width:20px;height:20px}
+  .brand-name{font-size:16px;font-weight:760;letter-spacing:-.4px}.brand-name span{color:var(--cyan)}
+  .brand-sub{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.08em;text-transform:uppercase}
+  .project-title{display:flex;align-items:center;gap:10px;flex:1;min-width:130px}
+  .project-title input{width:min(310px,100%);color:var(--text);background:transparent;border:1px solid transparent;border-radius:7px;padding:8px 10px;font-size:14px;font-weight:650;letter-spacing:-.2px}
+  .project-title input:hover,.project-title input:focus{background:var(--panel-2);border-color:var(--line);outline:none}
+  .save-state{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);white-space:nowrap}
+  .save-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px rgba(71,230,161,.45)}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:#121d2e;padding:8px 11px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,transform .15s}
+  .button:hover{background:#19273c;border-color:#405572}.button:active{transform:translateY(1px)}
+  .button svg{width:15px;height:15px;flex:0 0 auto}
+  .button.primary{background:linear-gradient(115deg,#00cfe8,#4facfe);color:#04111c;border-color:transparent;font-weight:760;box-shadow:0 5px 22px rgba(0,229,255,.12)}
+  .button.primary:hover{filter:brightness(1.08)}.button.ghost{background:transparent;border-color:transparent;color:var(--muted)}.button.ghost:hover{background:var(--panel-2);color:var(--text);border-color:var(--line)}
+  .button.active{background:rgba(0,229,255,.11);color:var(--cyan);border-color:rgba(0,229,255,.4)}
+  .button.danger:hover{color:var(--red);border-color:rgba(255,109,131,.5);background:rgba(255,109,131,.08)}
+  .toolbar{min-height:58px;display:flex;align-items:center;gap:8px;padding:9px 18px;border-bottom:1px solid var(--line-soft);background:#0b1220;overflow-x:auto;scrollbar-width:thin;z-index:5}
+  .toolbar-group{display:flex;align-items:center;gap:6px;flex:0 0 auto}.toolbar-divider{width:1px;height:27px;background:var(--line);margin:0 4px;flex:0 0 auto}.tool-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#71819a;margin:0 3px 0 1px}
+  .workarea{min-height:0;flex:1;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:214px minmax(280px,1fr) 256px}
+  .panel{min-width:0;background:rgba(13,20,34,.86);display:flex;flex-direction:column;overflow:auto;scrollbar-color:#2d3d55 transparent;scrollbar-width:thin}
+  .left-panel{border-right:1px solid var(--line-soft);padding:17px 13px;gap:23px}.right-panel{border-left:1px solid var(--line-soft);padding:18px 15px;gap:21px}
+  .section-label{font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:#74839b;margin:0 0 10px}
+  .shape-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .shape-tool{min-height:78px;padding:10px 5px 8px;background:linear-gradient(145deg,#111c2d,#0e1725);border:1px solid #223149;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;transition:border-color .15s,background .15s}
+  .shape-tool:hover{border-color:rgba(0,229,255,.48);background:#142236}.shape-tool:active{transform:scale(.98)}
+  .shape-preview{width:34px;height:22px;border:1px solid var(--cyan);background:rgba(0,229,255,.08);border-radius:5px;box-shadow:0 0 16px rgba(0,229,255,.05)}
+  .shape-preview.start{border-radius:15px;border-color:var(--green);background:rgba(71,230,161,.08)}
+  .shape-preview.decision{width:20px;height:20px;transform:rotate(45deg);border-radius:2px;border-color:var(--amber);background:rgba(255,191,105,.08)}
+  .shape-preview.io{transform:skew(-18deg);border-color:var(--blue);background:rgba(79,172,254,.09)}
+  .shape-tool span{font-size:11px;font-weight:600;color:#bac7d9}
+  .quick-actions{display:flex;flex-direction:column;gap:7px}.quick-actions .button{justify-content:flex-start;padding:10px 11px;background:#101a2a}
+  .quick-actions .button svg{color:var(--cyan)}
+  .tip-card{padding:12px;border:1px solid #21324b;background:linear-gradient(140deg,rgba(0,229,255,.045),rgba(79,172,254,.025));border-radius:11px;color:var(--muted);font-size:11px;line-height:1.65}
+  .tip-card strong{display:block;color:#d9e6f7;font-size:11px;margin-bottom:5px}
+  .shortcut-list{display:flex;flex-direction:column;gap:9px}.shortcut-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)}kbd{font:10px ui-monospace,SFMono-Regular,monospace;color:#bac8da;background:#162237;border:1px solid #2a3a54;border-radius:5px;padding:3px 6px;box-shadow:0 1px 0 #26364e}
+  .canvas-panel{min-width:0;min-height:0;display:flex;flex-direction:column;background-color:#090f1b;background-image:radial-gradient(rgba(97,125,161,.23) .7px,transparent .7px);background-size:19px 19px;position:relative}
+  .canvas-header{height:43px;flex:0 0 43px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid rgba(34,49,72,.63);background:rgba(9,15,27,.72);gap:12px}
+  .canvas-hint{font-size:11px;color:#93a3ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.canvas-hint b{color:#d7e7fa;font-weight:650}
+  .canvas-controls{display:flex;align-items:center;gap:5px;flex:0 0 auto}.zoom-readout{min-width:45px;text-align:center;font-size:11px;color:#a4b3c8;font-variant-numeric:tabular-nums}
+  .icon-button{width:29px;height:29px;display:grid;place-items:center;border-radius:7px;border:1px solid transparent;color:#a3b3c9;background:transparent}.icon-button:hover{background:#152136;border-color:#293a53;color:var(--text)}.icon-button svg{width:15px;height:15px}
+  #viewport{flex:1;min-height:0;overflow:auto;position:relative;outline:none;scrollbar-color:#2a3a53 #0a1120;scrollbar-width:thin;overscroll-behavior:contain}
+  #sizer{position:relative;width:1440px;height:960px;flex:0 0 auto}
+  #stage{position:absolute;left:0;top:0;width:1800px;height:1200px;transform-origin:top left;background-image:linear-gradient(rgba(80,109,148,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(80,109,148,.07) 1px,transparent 1px);background-size:24px 24px}
+  #edgeSvg{position:absolute;inset:0;width:1800px;height:1200px;overflow:visible;z-index:1;pointer-events:auto}
+  #edgeSvg .edge-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+  #edgeSvg .edge-path{fill:none;stroke:#54718f;stroke-width:2;pointer-events:none;transition:stroke .12s,stroke-width .12s}
+  #edgeSvg .edge-path:hover{stroke:var(--cyan);stroke-width:2.8}#edgeSvg .edge-path.selected{stroke:var(--cyan);stroke-width:2.9;filter:drop-shadow(0 0 4px rgba(0,229,255,.38))}
+  .node.search-match .node-shape{box-shadow:0 0 0 3px rgba(255,191,105,.72),0 0 24px rgba(255,191,105,.22),inset 0 0 22px rgba(255,255,255,.025)}
+  .search-group{gap:5px;flex:0 0 auto}
+  .search-group input{width:145px;min-width:95px;border:1px solid var(--line);border-radius:8px;background:#0a1220;color:var(--text);padding:8px 10px;font-size:12px;outline:none}
+  .search-group input:focus{border-color:rgba(0,229,255,.65);box-shadow:0 0 0 3px rgba(0,229,255,.07)}
+  #stage.grid-hidden{background-image:none}
+  .node-label:empty::before{content:'Double-click to label';color:#63758e;font-size:10px;font-weight:500}
+  @media(max-width:1080px){.search-group input{width:120px}.search-group .button{padding:8px}}
+  @media(max-width:560px){.search-group input{width:108px;min-width:90px;padding:7px}.search-group .button{font-size:10px;padding:7px}}
+  #edgeSvg .edge-label{font-size:12px;fill:#bfd0e5;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#0a1220;stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+  #nodeLayer{position:absolute;inset:0;z-index:2;pointer-events:none}
+  .node{position:absolute;width:180px;height:100px;pointer-events:auto;user-select:none;touch-action:none;--accent:var(--cyan);cursor:grab;filter:drop-shadow(0 7px 12px rgba(0,0,0,.16))}
+  .node:active{cursor:grabbing}.node.selected{filter:drop-shadow(0 0 8px rgba(0,229,255,.2)) drop-shadow(0 7px 12px rgba(0,0,0,.16))}
+  .node-shape{position:absolute;inset:0;background:linear-gradient(135deg,#142338,#0d1829);border:1px solid var(--accent);border-radius:13px;box-shadow:inset 0 0 22px rgba(255,255,255,.012)}
+  .node-shape::after{content:"";position:absolute;inset:1px;border:1px solid rgba(255,255,255,.025);border-radius:inherit;pointer-events:none}
+  .node.start .node-shape,.node.end .node-shape{border-radius:55px;background:linear-gradient(135deg,#112b2c,#10212c)}
+  .node.decision .node-shape{inset:8px 30px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border:0;border-radius:0;background:var(--accent);box-shadow:none}
+  .node.decision .node-shape::after{inset:2px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border:0;border-radius:0;background:linear-gradient(145deg,#1d293b,#101a2b)}
+  .node.io .node-shape{clip-path:polygon(13% 0,100% 0,87% 100%,0 100%);border:0;border-radius:0;background:var(--accent)}
+  .node.io .node-shape::after{inset:1.5px;clip-path:polygon(13% 0,100% 0,87% 100%,0 100%);border:0;border-radius:0;background:linear-gradient(145deg,#17263c,#0f1a2b)}
+  .node-label{position:absolute;inset:12px 14px;z-index:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px 5px;color:#e8f2ff;font-size:13px;font-weight:650;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;outline:none;border-radius:5px;cursor:inherit}
+  .node.decision .node-label{inset:18px 36px;font-size:12px}.node.io .node-label{inset:13px 25px}
+  .node-label[contenteditable="true"]{cursor:text;user-select:text;background:rgba(5,10,19,.6);box-shadow:0 0 0 1px rgba(0,229,255,.5)}
+  .node.selected .node-shape{box-shadow:0 0 0 2px rgba(0,229,255,.16),inset 0 0 22px rgba(255,255,255,.025)}
+  .node.connect-source .node-shape{box-shadow:0 0 0 3px rgba(0,229,255,.35),0 0 20px rgba(0,229,255,.13)}
+  .node.selected::after{content:"";position:absolute;inset:-5px;border:1px solid rgba(0,229,255,.32);border-radius:16px;pointer-events:none}.node.decision.selected::after{inset:-2px;border-radius:4px}
+  .canvas-empty{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;color:#70819a;pointer-events:none;width:270px;display:none}.canvas-empty .empty-icon{font-size:28px;color:#46617f;margin-bottom:9px}.canvas-empty strong{display:block;color:#b6c7dc;font-size:14px;margin-bottom:5px}.canvas-empty span{font-size:11px;line-height:1.6}
+  .statusbar{height:28px;flex:0 0 28px;border-top:1px solid var(--line-soft);background:#0b1220;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#75849a;font-size:10px;gap:12px}.statusbar .status-left,.statusbar .status-right{display:flex;align-items:center;gap:14px;white-space:nowrap}.statusbar .status-item{display:flex;align-items:center;gap:5px}.statusbar svg{width:12px;height:12px;color:#7c91ad}
+  .inspector-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:0}.inspector-top .section-label{margin:0}.selection-badge{font-size:9px;color:var(--cyan);text-transform:uppercase;letter-spacing:.1em;border:1px solid rgba(0,229,255,.25);background:rgba(0,229,255,.06);padding:4px 6px;border-radius:5px}
+  .empty-inspector{padding:20px 11px;border:1px dashed #293a52;border-radius:10px;text-align:center;color:#71819a;font-size:11px;line-height:1.6}.empty-inspector svg{width:24px;height:24px;color:#536b89;margin-bottom:8px}.empty-inspector strong{display:block;color:#bac8dc;font-size:12px;margin-bottom:3px}
+  .field{display:flex;flex-direction:column;gap:7px;margin-top:15px}.field:first-child{margin-top:0}.field label{font-size:11px;font-weight:650;color:#a8b7cb}.field input,.field textarea,.field select{width:100%;background:#0a1220;color:var(--text);border:1px solid #273850;border-radius:8px;padding:9px 10px;font-size:12px;resize:vertical;min-height:36px;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:rgba(0,229,255,.6);box-shadow:0 0 0 3px rgba(0,229,255,.06)}.field textarea{line-height:1.5;min-height:84px}
+  .field-note{font-size:10px;color:#73839b;line-height:1.5;margin-top:-2px}.type-select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#8295ad 50%),linear-gradient(135deg,#8295ad 50%,transparent 50%);background-position:calc(100% - 14px) 15px,calc(100% - 10px) 15px;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+  .color-options{display:flex;gap:8px;flex-wrap:wrap}.color-swatch{width:23px;height:23px;padding:0;border-radius:50%;border:2px solid transparent;background:var(--swatch);box-shadow:inset 0 0 0 3px #111b2a;outline:none}.color-swatch:hover{transform:scale(1.08)}.color-swatch.chosen{border-color:#f0f7ff;box-shadow:0 0 0 2px rgba(0,229,255,.25),inset 0 0 0 3px #111b2a}
+  .inspector-divider{height:1px;background:var(--line-soft);margin:2px 0}
+  .inspector-actions{display:flex;gap:7px}.inspector-actions .button{flex:1;padding:8px 5px;font-size:11px}
+  .mini-info{font-size:10px;line-height:1.6;color:#71819a}.mini-info strong{color:#aebdd1;font-weight:650}
+  .toast{position:fixed;left:50%;bottom:46px;transform:translate(-50%,14px);background:#17273b;border:1px solid #35516e;color:#e5f1ff;padding:10px 14px;border-radius:9px;box-shadow:var(--shadow);font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:100;max-width:calc(100vw - 32px);text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;place-items:center;z-index:80;padding:20px}.modal-backdrop.open{display:grid}.modal{width:min(470px,100%);background:#0f1929;border:1px solid #2a3d57;border-radius:15px;box-shadow:0 25px 90px rgba(0,0,0,.5);padding:22px}.modal h2{font-size:17px;margin:0 0 8px}.modal p{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 17px}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  @media(max-width:1080px){.workarea{grid-template-columns:185px minmax(280px,1fr) 225px}.brand{min-width:160px}.brand-sub{display:none}.topbar{gap:10px;padding:0 12px}.toolbar{padding-inline:12px}.top-actions .button .button-text{display:none}}
+  @media(max-width:820px){body{overflow:auto}.app{height:100dvh;min-height:600px}.topbar{height:56px;flex-basis:56px}.brand{min-width:auto}.brand-sub{display:none}.project-title{display:none}.save-state{margin-left:auto}.workarea{grid-template-columns:150px minmax(250px,1fr)}.left-panel{padding:12px 9px}.right-panel{display:none}.shape-grid{gap:5px}.shape-tool{min-height:69px}.toolbar .tool-label{display:none}.canvas-hint{max-width:55vw}.top-actions .button{padding:8px}.toolbar{gap:5px}}
+  @media(max-width:560px){.brand-name{font-size:14px}.brand-mark{width:28px;height:28px}.topbar{gap:8px}.top-actions .button{font-size:0;gap:0;width:35px;padding:8px}.top-actions .button svg{width:16px;height:16px}.workarea{grid-template-columns:76px minmax(220px,1fr)}.left-panel{padding:10px 5px}.left-panel .section-label,.left-panel .quick-actions .button span,.left-panel .tip-card,.left-panel .shortcut-list,.left-panel .shape-tool span{display:none}.shape-grid{grid-template-columns:1fr;gap:7px}.shape-tool{min-height:48px;padding:6px}.shape-preview{width:27px;height:18px}.shape-preview.decision{width:17px;height:17px}.quick-actions .button{justify-content:center;padding:10px 0}.quick-actions .button svg{width:17px;height:17px}.left-panel{gap:15px}.toolbar{min-height:52px;padding:7px}.button{padding:8px}.toolbar-divider{margin:0 1px}.canvas-header{padding-inline:8px}.canvas-hint{font-size:10px}.statusbar{padding-inline:8px}.statusbar .status-right{display:none}}
+
+  /* Responsive layout and new workflow conveniences */
+  .template-control{position:relative;flex:0 0 auto}
+  .template-menu{position:absolute;right:0;top:calc(100% + 9px);width:min(300px,calc(100vw - 24px));padding:7px;background:#0e192a;border:1px solid #2a3d57;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.48);z-index:50;display:flex;flex-direction:column;gap:4px}
+  .template-menu[hidden]{display:none}
+  .template-menu button{width:100%;text-align:left;background:transparent;border:1px solid transparent;color:#dce8f8;padding:10px 11px;border-radius:8px;font-size:12px;line-height:1.4;white-space:normal}
+  .template-menu button:hover,.template-menu button:focus-visible{background:#14243a;border-color:#2b4565;color:var(--cyan)}
+  .agency-credit{color:#92a4bc;text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:10px;letter-spacing:.01em}
+  .agency-credit strong{color:#dbe8f8;font-weight:750}
+  .agency-credit .hire-label{color:var(--cyan);font-weight:750;margin-left:3px}
+  .agency-credit:hover .hire-label{text-decoration:underline}
+  .save-state{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  button[hidden]{display:none!important}
+  .save-state .save-dot{flex:0 0 auto}
+  .statusbar .status-right{min-width:0;gap:12px}
+  #clearCanvasBtn{color:#d1a9b3}
+  #clearCanvasBtn:hover{color:var(--red)}
+  .toolbar{flex-wrap:nowrap}
+  /* STRICT CANVAS PAN LOCK:
+     Scrolling is browser-native (scrollbars, wheel, and trackpad). No custom
+     mouse-drag-to-pan behavior is attached to the canvas. Custom pointer
+     dragging is reserved exclusively for .node elements. */
+  #viewport{touch-action:pan-x pan-y;cursor:default}
+  #viewport,#sizer,#stage,#nodeLayer,#edgeSvg{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+  #stage,#sizer,#nodeLayer{cursor:default}
+  .node-label[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+  @media(max-width:1080px){
+    .topbar{gap:8px}
+    .brand{min-width:130px}
+    .project-title{min-width:95px}
+    .save-state{font-size:10px;max-width:145px}
+    .top-actions{gap:5px}
+    #templatesBtn{padding:8px 9px;font-size:11px}
+    #copyImageBtn{padding:8px 9px}
+    .agency-credit{font-size:9px}
+  }
+  @media(max-width:820px){
+    body{overflow:auto}
+    .app{height:auto;min-height:100dvh;min-height:100vh;overflow:visible}
+    .topbar{height:auto;min-height:58px;flex:0 0 auto;flex-wrap:wrap;padding:10px 12px;gap:9px;overflow:visible}
+    .brand{order:1;min-width:0;flex:0 0 auto}
+    .top-actions{order:2;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end}
+    .project-title{order:3;display:flex;flex:1 0 100%;width:100%;min-width:0;gap:8px}
+    .project-title input{width:100%;min-width:0}
+    .project-title .save-state{max-width:200px}
+    .workarea{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(440px,62vh) auto;flex:0 0 auto;min-height:0;overflow:visible}
+    .left-panel{border-right:0;border-bottom:1px solid var(--line-soft);padding:12px;gap:10px;overflow:visible}
+    .left-panel>section:first-child .section-label{display:block}
+    .shape-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+    .shape-tool{min-width:0;min-height:62px;padding:6px 4px;gap:7px}
+    .shape-tool span{display:block;font-size:10px;text-align:center}
+    .shape-preview{width:28px;height:19px}
+    .shape-preview.decision{width:17px;height:17px}
+    .left-panel .quick-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
+    .left-panel .quick-actions .button{flex:1 1 auto;justify-content:center;padding:8px;font-size:11px}
+    .left-panel .tip-card,.left-panel section:has(.shortcut-list){display:none}
+    .canvas-panel{min-height:0;height:62vh;min-height:440px}
+    .right-panel{display:flex;border-left:0;border-top:1px solid var(--line-soft);padding:16px;gap:15px;overflow:visible}
+    .toolbar{position:relative;flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:8px 10px}
+    .toolbar .tool-label{display:none}
+    .top-actions .button .button-text{display:inline}
+    .top-actions .button{padding:8px 9px}
+    .statusbar{height:auto;min-height:34px;flex-wrap:wrap;padding:7px 10px;white-space:normal}
+    .statusbar .status-left,.statusbar .status-right{flex-wrap:wrap;gap:8px;white-space:normal}
+  }
+  @media(max-width:560px){
+    .brand-name{font-size:14px}.brand-mark{width:28px;height:28px}
+    .topbar{padding:9px;gap:7px}
+    .top-actions{gap:4px}
+    .top-actions .button{font-size:0;gap:0;width:34px;height:34px;padding:7px}
+    .top-actions .button svg{width:16px;height:16px}
+    .top-actions #templatesBtn{font-size:10px;width:auto;gap:5px;padding:7px 8px}
+    .top-actions #templatesBtn svg{width:12px;height:12px}
+    .top-actions #copyImageBtn{width:34px;padding:7px}
+    .project-title{gap:6px}
+    .project-title input{font-size:12px;padding:7px}
+    .project-title .save-state{font-size:9px;max-width:126px;white-space:normal;line-height:1.2}
+    .workarea{grid-template-rows:auto minmax(400px,58vh) auto}
+    .left-panel{padding:9px 7px;gap:8px}
+    .left-panel>section:first-child .section-label{display:none}
+    .shape-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+    .shape-tool{min-height:51px;padding:5px 2px;gap:6px}
+    .shape-tool span{display:block!important;font-size:9px;overflow-wrap:anywhere}
+    .left-panel .shape-tool span{display:block!important}
+    .shape-preview{width:24px;height:16px}
+    .shape-preview.decision{width:15px;height:15px}
+    .left-panel .quick-actions .button{font-size:10px;padding:7px 5px;min-width:0}
+    .canvas-panel{height:58vh;min-height:400px}
+    .canvas-header{height:38px;flex-basis:38px}
+    .canvas-hint{max-width:58vw;font-size:10px}
+    .canvas-controls .icon-button{width:27px;height:27px}
+    .zoom-readout{min-width:37px;font-size:10px}
+    .statusbar{align-items:flex-start;gap:5px;font-size:9px}
+    .statusbar .status-right{display:flex;max-width:100%}
+    .agency-credit{white-space:normal;line-height:1.4;font-size:9px}
+    .toolbar{gap:5px;min-height:48px;padding:6px}
+    .button{padding:7px 8px}
+    .template-menu{right:-5px}
+  }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand" aria-label="Flux Flowchart Studio">
+      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h5v5H5zM14 13.5h5v5h-5z" stroke="currentColor" stroke-width="1.6"/><path d="M10 8h2.5a2 2 0 0 1 2 2v3.5M8 10.5v4a2 2 0 0 0 2 2h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m12.3 14.6 1.7 1.9 1.7-1.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div><div class="brand-name">flux<span>.</span></div><div class="brand-sub">Flowchart Studio</div></div>
+    </div>
+    <div class="project-title"><input id="projectName" type="text" value="Untitled flowchart" aria-label="Project name" maxlength="100"><span class="save-state" id="saveState" role="status" aria-live="polite"><span class="save-dot"></span><span>Changes saved automatically</span></span></div>
+    <div class="top-actions">
+      <div class="template-control">
+        <button class="button" id="templatesBtn" aria-haspopup="true" aria-expanded="false" title="Load a workflow template">Templates <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="template-menu" id="templateMenu" role="menu" hidden>
+          <button type="button" data-template="onboarding" role="menuitem">SaaS User Onboarding Flow</button>
+          <button type="button" data-template="checkout" role="menuitem">E-Commerce Checkout &amp; Payment Workflow</button>
+          <button type="button" data-template="incident" role="menuitem">Cybersecurity Incident Response Plan</button>
+        </div>
+      </div>
+      <button class="button danger" id="downloadRecoveryBtn" title="Download the damaged saved data for recovery" hidden>Download recovery copy</button>
+      <button class="button ghost" id="newBtn" title="Start a new flowchart"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="button-text">New</span></button>
+      <button class="button" id="importBtn" title="Open a JSON project"><svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="button-text">Open</span></button>
+      <button class="button" id="copyImageBtn" title="Copy flowchart image to clipboard" aria-label="Copy image"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="m5 17 4-4 3 3 3-4 4 5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="button-text">Copy Image</span></button>
+      <button class="button primary" id="exportMenuBtn" title="Export your flowchart"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="button-text">Export</span></button>
+    </div>
+  </header>
+
+  <div class="toolbar" role="toolbar" aria-label="Flowchart actions">
+    <div class="toolbar-group">
+      <span class="tool-label">History</span>
+      <button class="button" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" fill="none"><path d="M9 14 4 9l5-5M4.5 9H14a6 6 0 0 1 0 12h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="button" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24" fill="none"><path d="m15 14 5-5-5-5m4.5 5H10a6 6 0 0 0 0 12h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group">
+      <span class="tool-label">Build</span>
+      <button class="button" data-add="process"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Process</button>
+      <button class="button" data-add="decision"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 9 9-9 9-9-9 9-9Z" stroke="currentColor" stroke-width="1.6"/></svg>Decision</button>
+      <button class="button" id="connectBtn" title="Click Connect, then choose the source and destination nodes"><svg viewBox="0 0 24 24" fill="none"><circle cx="5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.6"/><circle cx="19" cy="18" r="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M7 6h5a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Connect</button>
+      <button class="button danger" id="deleteBtn" title="Delete selection (Delete)" disabled><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete</button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group">
+      <span class="tool-label">View</span>
+      <button class="button" id="fitBtn" title="Fit flowchart to canvas"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M4 8l5-5m11 5-5-5M4 16l5 5m11-5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Fit</button>
+      <button class="button" id="autoArrangeBtn" title="Arrange nodes in tidy flow layers"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="15" y="16" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="16" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M6 8v4h12v4m-9-1 3-3-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Auto Layout</button>
+      <button class="button active" id="gridBtn" type="button" aria-pressed="true" title="Show or hide the canvas grid (Ctrl+G)"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke="currentColor" stroke-width="1.2"/></svg>Grid</button>
+      <button class="button active" id="snapBtn" type="button" aria-pressed="true" title="Toggle snap-to-grid while dragging (Ctrl+Shift+G)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" stroke="currentColor" stroke-width="1.5"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Snap</button>
+    </div>
+    <div class="toolbar-group search-group" role="search" aria-label="Find a node">
+      <input id="nodeSearchInput" type="search" maxlength="100" placeholder="Find node…" aria-label="Search node labels">
+      <button class="button" id="searchNextBtn" title="Find next match (Enter)">Find</button>
+    </div>
+    <div class="toolbar-group" style="margin-left:auto">
+      <button class="button danger" id="clearCanvasBtn" title="Clear all nodes and connections"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear Canvas</button>
+      <button class="button ghost" id="saveJsonBtn" title="Download editable project JSON"><svg viewBox="0 0 24 24" fill="none"><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-7h8v7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Save project</button>
+    </div>
+  </div>
+
+  <main class="workarea">
+    <aside class="panel left-panel" aria-label="Shape library">
+      <section>
+        <h2 class="section-label">Add a shape</h2>
+        <div class="shape-grid">
+          <button class="shape-tool" data-add="start" title="Add start node"><div class="shape-preview start"></div><span>Start</span></button>
+          <button class="shape-tool" data-add="end" title="Add end node"><div class="shape-preview end"></div><span>End</span></button>
+          <button class="shape-tool" data-add="process" title="Add process node"><div class="shape-preview"></div><span>Process</span></button>
+          <button class="shape-tool" data-add="decision" title="Add decision node"><div class="shape-preview decision"></div><span>Decision</span></button>
+          <button class="shape-tool" data-add="io" title="Add input or output node"><div class="shape-preview io"></div><span>Input / Output</span></button>
+        </div>
+      </section>
+      <section>
+        <h2 class="section-label">Actions</h2>
+        <div class="quick-actions">
+          <button class="button" id="sideConnectBtn"><svg viewBox="0 0 24 24" fill="none"><path d="M7 7h5a3 3 0 0 1 3 3v4a3 3 0 0 0 3 3h1M5 5v4m-2-2h4m10 10v4m-2-2h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Connect nodes</span></button>
+          <button class="button" id="sideFitBtn"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Fit to canvas</span></button>
+          <button class="button" id="sideExportBtn"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Export diagram</span></button>
+        </div>
+      </section>
+      <div class="tip-card"><strong>Quick tip</strong>Double-click any node to edit its text. Choose <span style="color:var(--cyan)">Connect</span>, then click two nodes to draw an arrow between them.</div>
+      <section>
+        <h2 class="section-label">Shortcuts</h2>
+        <div class="shortcut-list">
+          <div class="shortcut-row"><span>Undo</span><kbd>Ctrl Z</kbd></div>
+          <div class="shortcut-row"><span>Redo</span><kbd>Ctrl ⇧ Z</kbd></div>
+          <div class="shortcut-row"><span>Delete selected</span><kbd>Del</kbd></div>
+          <div class="shortcut-row"><span>Exit connect mode</span><kbd>Esc</kbd></div>
+          <div class="shortcut-row"><span>Duplicate node</span><kbd>Ctrl D</kbd></div>
+          <div class="shortcut-row"><span>Move selected node</span><kbd>Arrow keys</kbd></div>
+          <div class="shortcut-row"><span>Toggle grid / snap</span><kbd>Ctrl G / ⇧ Ctrl G</kbd></div>
+          <div class="shortcut-row"><span>Save locally</span><kbd>Ctrl S</kbd></div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="canvas-panel" aria-label="Flowchart canvas">
+      <div class="canvas-header">
+        <div class="canvas-hint" id="canvasHint"><b>Canvas</b> &nbsp;·&nbsp; Drag nodes to arrange your flow</div>
+        <div class="canvas-controls">
+          <button class="icon-button" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          <span class="zoom-readout" id="zoomReadout">75%</span>
+          <button class="icon-button" id="zoomInBtn" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          <button class="icon-button" id="zoomFitBtn" title="Fit diagram" aria-label="Fit diagram"><svg viewBox="0 0 24 24" fill="none"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+      <div id="viewport" tabindex="0" draggable="false" aria-label="Flowchart workspace. Drag nodes to move them. Scroll with the native scrollbars, wheel, or trackpad; dragging empty canvas does not pan.">
+        <div id="sizer" draggable="false"><div id="stage" draggable="false">
+          <svg id="edgeSvg" draggable="false" viewBox="0 0 1800 1200" aria-label="Flowchart connections"><defs><marker id="arrowhead" markerWidth="9" markerHeight="9" refX="7.3" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 z" fill="#6f91b4"/></marker><marker id="arrowheadSelected" markerWidth="9" markerHeight="9" refX="7.3" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 z" fill="#00e5ff"/></marker></defs><g id="edges"></g></svg>
+          <div id="nodeLayer" draggable="false"></div>
+        </div></div>
+        <div class="canvas-empty" id="canvasEmpty"><div class="empty-icon">◇</div><strong>Your canvas is clear</strong><span>Add a shape from the left, or use the toolbar to start building a flow.</span></div>
+      </div>
+      <div class="statusbar"><div class="status-left"><span class="status-item"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/><path d="M10 7h3a1 1 0 0 1 1 1v6" stroke="currentColor" stroke-width="1.6"/></svg><span id="nodeCount">0 nodes</span></span><span class="status-item"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h6a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m17 12 3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="edgeCount">0 connections</span></span></div><div class="status-right"><span id="selectionStatus">No selection</span><a class="agency-credit" href="https://aegixsoft.com" target="_blank" rel="noopener noreferrer">Built by <strong>AegixSoft</strong> — Secure Web &amp; App Engineering. <span class="hire-label">Hire Us ↗</span></a></div></div>
+    </section>
+
+    <aside class="panel right-panel" aria-label="Properties inspector">
+      <div class="inspector-top"><h2 class="section-label">Inspector</h2><span class="selection-badge" id="selectionBadge">Nothing selected</span></div>
+      <div id="inspectorContent">
+        <div class="empty-inspector"><svg viewBox="0 0 24 24" fill="none"><path d="M5 4h14v16H5zM8 8h8M8 12h5M8 16h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Nothing selected</strong>Click a node or connection to edit its properties.</div>
+      </div>
+      <div class="inspector-divider"></div>
+      <div class="mini-info"><strong>Autosave enabled</strong><br>Your current project is stored in this browser. Export a project JSON file to back it up or move it to another device.</div>
+    </aside>
+  </main>
+</div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal"><h2 id="modalTitle">Clear the current canvas?</h2><p>This removes all nodes and connections from the canvas. Your current state is autosaved, and you can use Undo to restore it.</p><div class="modal-actions"><button class="button" id="cancelNewBtn">Cancel</button><button class="button primary" id="confirmNewBtn">Clear canvas</button></div></div></div>
+<div class="modal-backdrop" id="exportBackdrop" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle"><div class="modal"><h2 id="exportModalTitle">Export your flowchart</h2><p>Choose an output format. PDF and PNG are ready for sharing or printing, SVG stays sharp at any size, and project JSON can be reopened and edited here.</p><div style="display:grid;grid-template-columns:1fr;gap:8px"><button class="button" id="exportPdfBtn" style="justify-content:flex-start;padding:12px"><svg viewBox="0 0 24 24" fill="none" width="17" height="17"><path d="M6 3h9l4 4v14H6zM14 3v5h5M8.5 13h7M8.5 16h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>PDF document</strong><span style="display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px">A shareable, single-page PDF of your diagram</span></span></button><button class="button" id="exportSvgBtn" style="justify-content:flex-start;padding:12px"><svg viewBox="0 0 24 24" fill="none" width="17" height="17"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span><strong>SVG vector</strong><span style="display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px">Best for crisp diagrams and design tools</span></span></button><button class="button" id="exportPngBtn" style="justify-content:flex-start;padding:12px"><svg viewBox="0 0 24 24" fill="none" width="17" height="17"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="9" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><strong>PNG image</strong><span style="display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px">2× resolution for sharing and documents</span></span></button><button class="button" id="exportJsonBtn" style="justify-content:flex-start;padding:12px"><svg viewBox="0 0 24 24" fill="none" width="17" height="17"><path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-7h8v7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span><strong>Editable project JSON</strong><span style="display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px">Back up your flowchart or move it to another device</span></span></button></div><div class="modal-actions"><button class="button" id="cancelExportBtn">Close</button></div></div></div>
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root=document) => root.querySelector(selector);
+  const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
+  const STORAGE_KEY = 'flux-flowchart-studio-project-v1';
+  const STAGE_W = 1800, STAGE_H = 1200, NODE_W = 180, NODE_H = 100;
+  const COLORS = [
+    {name:'Cyan',value:'#00e5ff'}, {name:'Blue',value:'#4facfe'}, {name:'Green',value:'#47e6a1'},
+    {name:'Amber',value:'#ffbf69'}, {name:'Violet',value:'#b69cff'}, {name:'Rose',value:'#ff7d9b'}
+  ];
+  const TYPE_DEFAULTS = {
+    start:{label:'Start',color:'#47e6a1'}, process:{label:'Process step',color:'#00e5ff'},
+    decision:{label:'Decision?',color:'#ffbf69'}, io:{label:'Input / Output',color:'#4facfe'}, end:{label:'End',color:'#47e6a1'}
+  };
+  let nodes = [], edges = [], selectedNodeId = null, selectedEdgeId = null;
+  let connecting = false, connectingFrom = null, zoom = .75;
+  let snapEnabled = true, showGrid = true, searchMatchId = null, clipboardNode = null;
+  let undoStack = [], redoStack = [], dragState = null, labelEditBefore = null, propertyEditBefore = null, projectNameBefore = null;
+  let toastTimer = null, saveTimer = null, hasUnsavedChanges = false, recoveryRawData = null, suppressViewAutosave = false;
+
+  const viewport = $('#viewport'), sizer = $('#sizer'), stage = $('#stage'), nodeLayer = $('#nodeLayer');
+  const edgeSvg = $('#edgeSvg'), edgesGroup = $('#edges'), projectNameInput = $('#projectName');
+
+  function clone(value){ return JSON.parse(JSON.stringify(value)); }
+  function stateSnapshot(){ return {schemaVersion:2,name:projectNameInput.value || 'Untitled flowchart',nodes:clone(nodes),edges:clone(edges),snapEnabled,showGrid,view:{zoom,scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop},selection:{nodeId:selectedNodeId,edgeId:selectedEdgeId}}; }
+  function snapshotCore(){ return JSON.stringify({name:projectNameInput.value || 'Untitled flowchart',nodes,edges}); }
+  function makeId(prefix='n'){ return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8); }
+  function escapeHtml(value){ return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+  function escapeXml(value){ return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch])); }
+  function notify(message){
+    const toast=$('#toast'); toast.textContent=message; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),2300);
+  }
+  function markSaved(label='Changes saved automatically'){
+    const state=$('#saveState'); state.innerHTML='<span class="save-dot"></span><span>'+escapeHtml(label)+'</span>';
+  }
+  function persistLocal(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateSnapshot()));
+      hasUnsavedChanges=false; markSaved('Changes saved automatically');
+    }catch(err){ markSaved('Autosave unavailable'); }
+  }
+  function scheduleSave(){
+    hasUnsavedChanges=true; markSaved('Saving changes…'); clearTimeout(saveTimer);
+    saveTimer=setTimeout(persistLocal,220);
+  }
+  function commit(before){
+    if(!before) return;
+    const after=snapshotCore();
+    if(JSON.stringify(before)===after) return;
+    undoStack.push(before); if(undoStack.length>100) undoStack.shift();
+    redoStack=[]; updateHistoryButtons(); scheduleSave();
+  }
+  function updateHistoryButtons(){ $('#undoBtn').disabled=!undoStack.length; $('#redoBtn').disabled=!redoStack.length; }
+  function undo(){
+    if(!undoStack.length) return;
+    redoStack.push(snapshotCore()); const previous=undoStack.pop(); applySnapshot(JSON.parse(previous),false); updateHistoryButtons();
+  }
+  function redo(){
+    if(!redoStack.length) return;
+    undoStack.push(snapshotCore()); const next=redoStack.pop(); applySnapshot(JSON.parse(next),false); updateHistoryButtons();
+  }
+  function applySnapshot(snapshot, clearHistory=true){
+    nodes=normalizeNodes(snapshot.nodes); edges=normalizeEdges(snapshot.edges,nodes);
+    projectNameInput.value=String(snapshot.name||'Untitled flowchart').slice(0,100);
+    selectedNodeId=null; selectedEdgeId=null; connectingFrom=null; connecting=false;
+    if(clearHistory){undoStack=[];redoStack=[];}
+    setConnectButton(); render(); updateHistoryButtons(); scheduleSave();
+  }
+  function normalizeNodes(input){
+    if(!Array.isArray(input)) return [];
+    const allowed=['start','process','decision','io','end'];
+    const seenIds=new Set(), result=[];
+    input.slice(0,500).forEach(item=>{
+      if(!item||typeof item!=='object'||Array.isArray(item)) return;
+      const type=allowed.includes(item.type)?item.type:'process';
+      const base=TYPE_DEFAULTS[type];
+      let id=String(item.id??'').trim().slice(0,120);
+      if(!id||seenIds.has(id)) id=makeId();
+      while(seenIds.has(id)) id=makeId();
+      seenIds.add(id);
+      const rawX=Number(item.x),rawY=Number(item.y);
+      result.push({id,type,label:String(item.label??base.label).slice(0,1000),
+        x:clamp(Number.isFinite(rawX)?rawX:0,0,STAGE_W-NODE_W),
+        y:clamp(Number.isFinite(rawY)?rawY:0,0,STAGE_H-NODE_H),
+        color:validColor(item.color)?item.color:base.color});
+    });
+    return result;
+  }
+  function normalizeEdges(input,nodeList=nodes){
+    if(!Array.isArray(input)) return [];
+    const ids=new Set(nodeList.map(n=>n.id));
+    const seenPairs=new Set(),seenIds=new Set(),result=[];
+    input.slice(0,1000).forEach(edge=>{
+      if(!edge||typeof edge!=='object'||Array.isArray(edge)) return;
+      const from=String(edge.from??''),to=String(edge.to??'');
+      if(!ids.has(from)||!ids.has(to)||from===to) return;
+      const pair=from+'>'+to;if(seenPairs.has(pair))return;
+      let id=String(edge.id??'').trim().slice(0,120);
+      if(!id||seenIds.has(id))id=makeId('e');
+      while(seenIds.has(id))id=makeId('e');
+      seenIds.add(id);seenPairs.add(pair);
+      result.push({id,from,to,label:String(edge.label??'').slice(0,100)});
+    });
+    return result;
+  }
+  function clamp(n,min,max){return Math.min(max,Math.max(min,n));}
+  function validColor(color){return typeof color==='string' && /^#[0-9a-fA-F]{6}$/.test(color);}
+  function nodeById(id){return nodes.find(n=>n.id===id);}
+  function edgeById(id){return edges.find(e=>e.id===id);}
+  function nodeTypeLabel(type){return ({start:'Start / End',process:'Process',decision:'Decision',io:'Input / Output',end:'Start / End'})[type]||'Process';}
+  function newNode(type,x,y){
+    const base=TYPE_DEFAULTS[type]||TYPE_DEFAULTS.process;
+    const before=snapshotCore();
+    const n={id:makeId(),type,label:base.label,x:clamp(snapEnabled?snapToGrid(Math.round(x)):Math.round(x),0,STAGE_W-NODE_W),y:clamp(snapEnabled?snapToGrid(Math.round(y)):Math.round(y),0,STAGE_H-NODE_H),color:base.color};
+    nodes.push(n); selectedNodeId=n.id;selectedEdgeId=null;connectingFrom=null;
+    render();commit(before);return n;
+  }
+  function addNode(type){
+    const cx=(viewport.scrollLeft+viewport.clientWidth/2)/zoom;
+    const cy=(viewport.scrollTop+viewport.clientHeight/2)/zoom;
+    let x=cx-NODE_W/2, y=cy-NODE_H/2;
+    if(snapEnabled){x=snapToGrid(x);y=snapToGrid(y);}
+    // Keep repeated insertions from landing exactly on top of the current selection.
+    const selected=nodeById(selectedNodeId);
+    if(selected && Math.abs(selected.x-x)<65 && Math.abs(selected.y-y)<65){x=selected.x+36;y=selected.y+50;}
+    const n=newNode(type,x,y); notify(nodeTypeLabel(type)+' added');
+  }
+  function setConnectButton(){
+    $('#connectBtn').classList.toggle('active',connecting);$('#sideConnectBtn').classList.toggle('active',connecting);
+    $('#connectBtn').innerHTML=connecting
+      ? '<svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Cancel connect'
+      : '<svg viewBox="0 0 24 24" fill="none"><circle cx="5" cy="6" r="2.2" stroke="currentColor" stroke-width="1.6"/><circle cx="19" cy="18" r="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M7 6h5a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Connect';
+    $('#sideConnectBtn span').textContent=connecting?'Cancel connect':'Connect nodes';
+    $('#canvasHint').innerHTML=connecting
+      ? '<b style="color:var(--cyan)">Connect mode</b> &nbsp;·&nbsp; '+(connectingFrom?'Now click a destination node':'Click the source node first')+' &nbsp;·&nbsp; Esc to cancel'
+      : '<b>Canvas</b> &nbsp;·&nbsp; Drag nodes to arrange your flow';
+    renderNodesOnly(); renderEdges(); updateStatus();
+  }
+  function toggleConnect(){
+    connecting=!connecting;connectingFrom=null;
+    if(connecting){selectedNodeId=null;selectedEdgeId=null;renderInspector();notify('Connect mode: choose a source node');}
+    else notify('Connect mode closed');
+    setConnectButton();
+  }
+
+  function render(){
+    renderEdges(); renderNodesOnly(); renderInspector(); updateStatus(); updateHistoryButtons();
+    $('#canvasEmpty').style.display=nodes.length?'none':'block';
+  }
+  function renderNodesOnly(){
+    nodeLayer.innerHTML='';
+    nodes.forEach(node=>{
+      const el=document.createElement('div');
+      el.className='node '+node.type+(node.id===selectedNodeId?' selected':'')+(node.id===connectingFrom?' connect-source':'')+(node.id===searchMatchId?' search-match':'');
+      el.draggable=false;
+      el.dataset.id=node.id;el.style.left=node.x+'px';el.style.top=node.y+'px';el.style.setProperty('--accent',node.color);
+      el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label',nodeTypeLabel(node.type)+': '+node.label);
+      const shape=document.createElement('div');shape.className='node-shape';
+      const label=document.createElement('div');label.className='node-label';label.textContent=node.label;label.setAttribute('spellcheck','false');label.title=(node.label?node.label+'\n':'')+'Double-click to edit text';
+      el.append(shape,label);nodeLayer.append(el);
+      el.addEventListener('pointerdown',event=>onNodePointerDown(event,node.id,el));
+      el.addEventListener('click',event=>{event.stopPropagation();onNodeClick(node.id);});
+      el.addEventListener('dblclick',event=>{event.preventDefault();event.stopPropagation();beginInlineEdit(node.id,label);});
+      el.addEventListener('keydown',event=>{
+        if(event.target.closest('.node-label')?.isContentEditable)return;
+        if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();beginInlineEdit(node.id,label);}
+        if(event.key===' '){event.preventDefault();onNodeClick(node.id);}
+      });
+    });
+  }
+  function beginInlineEdit(id,label){
+    const node=nodeById(id);if(!node)return;
+    labelEditBefore=snapshotCore();label.contentEditable='true';label.focus();
+    const range=document.createRange();range.selectNodeContents(label);range.collapse(false);
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+    label.addEventListener('input',()=>{
+      const current=nodeById(id);if(!current)return;
+      current.label=label.innerText.replace(/\r/g,'').slice(0,1000);
+      if(selectedNodeId===id){const textarea=$('#nodeLabelInput');if(textarea)textarea.value=current.label;}
+      currentLabelCount(); scheduleSave();
+    });
+    label.addEventListener('blur',()=>{
+      label.contentEditable='false';
+      const before=labelEditBefore;labelEditBefore=null;
+      if(before)commit(before);
+      renderNodesOnly();renderInspector();updateStatus();
+    },{once:true});
+  }
+  function currentLabelCount(){const c=$('#labelCount');const n=nodeById(selectedNodeId);if(c&&n)c.textContent=n.label.length+' / 1000';}
+  function updateSelectionVisuals(){
+    $$('.node',nodeLayer).forEach(el=>{
+      el.classList.toggle('selected',el.dataset.id===selectedNodeId);
+      el.classList.toggle('connect-source',el.dataset.id===connectingFrom);
+    });
+  }
+  function onNodeClick(id){
+    if(connecting){
+      if(!connectingFrom){connectingFrom=id;selectedNodeId=id;selectedEdgeId=null;setConnectButton();renderInspector();notify('Source selected — click a destination');return;}
+      if(connectingFrom===id){connectingFrom=null;setConnectButton();notify('Source cleared; choose another node');return;}
+      const exists=edges.some(e=>e.from===connectingFrom&&e.to===id);
+      if(exists){connectingFrom=null;setConnectButton();notify('Those nodes are already connected');return;}
+      const before=snapshotCore();edges.push({id:makeId('e'),from:connectingFrom,to:id,label:''});
+      // Complete one connection and exit connect mode so the new line can be selected immediately.
+      selectedNodeId=null;selectedEdgeId=edges[edges.length-1].id;connectingFrom=null;connecting=false;
+      setConnectButton();render();commit(before);notify('Connection created');return;
+    }
+    selectedNodeId=id;selectedEdgeId=null;updateSelectionVisuals();renderEdges();renderInspector();updateStatus();scheduleSave();
+  }
+  const GRID_SIZE=24;
+  function pointerToStage(clientX,clientY){
+    const rect=viewport.getBoundingClientRect();
+    return {x:(clientX-rect.left+viewport.scrollLeft)/zoom,y:(clientY-rect.top+viewport.scrollTop)/zoom};
+  }
+  function snapToGrid(value){return snapEnabled?Math.round(value/GRID_SIZE)*GRID_SIZE:Math.round(value);}
+  function syncGridControls(){
+    stage.classList.toggle('grid-hidden',!showGrid);
+    const gridBtn=$('#gridBtn'),snapBtn=$('#snapBtn');
+    gridBtn.classList.toggle('active',showGrid);gridBtn.setAttribute('aria-pressed',String(showGrid));
+    snapBtn.classList.toggle('active',snapEnabled);snapBtn.setAttribute('aria-pressed',String(snapEnabled));
+  }
+  function toggleGrid(){showGrid=!showGrid;syncGridControls();scheduleSave();notify(showGrid?'Canvas grid shown':'Canvas grid hidden');}
+  function toggleSnap(){snapEnabled=!snapEnabled;syncGridControls();scheduleSave();notify(snapEnabled?'Snap-to-grid enabled':'Snap-to-grid disabled');}
+  function onNodePointerDown(event,id,el){
+    // The sole custom drag entry point is a node itself; the viewport, sizer,
+    // stage, SVG, and node layer never start drag state or capture pointers.
+    if(event.currentTarget!==el||event.button!==0||!event.isPrimary||connecting||dragState)return;
+    const label=event.target.closest('.node-label');
+    if(label&&label.contentEditable==='true')return;
+    event.preventDefault();
+    event.stopPropagation();
+    selectedNodeId=id;selectedEdgeId=null;updateSelectionVisuals();renderInspector();renderEdges();updateStatus();
+    const node=nodeById(id);if(!node)return;
+    const point=pointerToStage(event.clientX,event.clientY);
+    dragState={id,offsetX:point.x-node.x,offsetY:point.y-node.y,before:snapshotCore(),moved:false,pointerId:event.pointerId,startClientX:event.clientX,startClientY:event.clientY};
+    try{el.setPointerCapture(event.pointerId);}catch(e){}
+    // Window listeners are installed only after a node starts a valid drag.
+    window.addEventListener('pointermove',onPointerMove,{passive:false});
+    window.addEventListener('pointerup',onPointerUp);
+    window.addEventListener('pointercancel',onPointerUp);
+  }
+  function onPointerMove(event){
+    if(!dragState||event.pointerId!==dragState.pointerId)return;
+    const node=nodeById(dragState.id);if(!node)return;
+    // Ignore tiny touch/mouse jitter until the pointer has actually started dragging.
+    if(!dragState.moved&&Math.hypot(event.clientX-dragState.startClientX,event.clientY-dragState.startClientY)<2)return;
+    const point=pointerToStage(event.clientX,event.clientY);
+    const x=clamp(snapToGrid(point.x-dragState.offsetX),0,STAGE_W-NODE_W);
+    const y=clamp(snapToGrid(point.y-dragState.offsetY),0,STAGE_H-NODE_H);
+    if(x!==node.x||y!==node.y){
+      node.x=x;node.y=y;dragState.moved=true;
+      const el=$('.node[data-id="'+CSS.escape(node.id)+'"]');
+      if(el){el.style.left=x+'px';el.style.top=y+'px';}
+      renderEdges();scheduleSave();
+    }
+  }
+  function onPointerUp(event){
+    if(!dragState)return;
+    if(event&&event.pointerId!==undefined&&event.pointerId!==dragState.pointerId)return;
+    window.removeEventListener('pointermove',onPointerMove);
+    window.removeEventListener('pointerup',onPointerUp);
+    window.removeEventListener('pointercancel',onPointerUp);
+    const before=dragState.before;const moved=dragState.moved;dragState=null;
+    if(moved){commit(before);updateStatus();}
+  }
+
+  function getCenter(node){return {x:node.x+NODE_W/2,y:node.y+NODE_H/2};}
+  function boundaryPoint(node,toward){
+    const c=getCenter(node),dx=toward.x-c.x,dy=toward.y-c.y;
+    if(dx===0&&dy===0)return c;
+    const scale=1/Math.max(Math.abs(dx)/(NODE_W*.5),Math.abs(dy)/(NODE_H*.5));
+    return {x:c.x+dx*scale,y:c.y+dy*scale};
+  }
+  function edgeGeometry(edge){
+    const from=nodeById(edge.from),to=nodeById(edge.to);if(!from||!to)return null;
+    const c1=getCenter(from),c2=getCenter(to);const p1=boundaryPoint(from,c2),p2=boundaryPoint(to,c1);
+    const dx=p2.x-p1.x,dy=p2.y-p1.y;
+    let d;
+    if(Math.abs(dx)>Math.abs(dy)*.6){const curve=Math.max(42,Math.abs(dx)*.43);const sign=dx>=0?1:-1;d=`M ${p1.x} ${p1.y} C ${p1.x+curve*sign} ${p1.y}, ${p2.x-curve*sign} ${p2.y}, ${p2.x} ${p2.y}`;}
+    else {const curve=Math.max(42,Math.abs(dy)*.42);const sign=dy>=0?1:-1;d=`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y+curve*sign}, ${p2.x} ${p2.y-curve*sign}, ${p2.x} ${p2.y}`;}
+    const mx=(p1.x+p2.x)/2,my=(p1.y+p2.y)/2;
+    return {d,mx,my};
+  }
+  function renderEdges(){
+    edgesGroup.innerHTML='';
+    edges.forEach(edge=>{
+      const geom=edgeGeometry(edge);if(!geom)return;
+      const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.id=edge.id;
+      const hitPath=document.createElementNS('http://www.w3.org/2000/svg','path');
+      hitPath.setAttribute('d',geom.d);hitPath.setAttribute('class','edge-hit');hitPath.setAttribute('role','button');hitPath.setAttribute('aria-label',`Connection from ${nodeById(edge.from)?.label||'node'} to ${nodeById(edge.to)?.label||'node'}`);hitPath.setAttribute('tabindex','0');
+      const selectEdge=event=>{event.stopPropagation();if(connecting)return;selectedEdgeId=edge.id;selectedNodeId=null;renderEdges();renderNodesOnly();renderInspector();updateStatus();scheduleSave();if(event.type==='keydown')requestAnimationFrame(()=>$('#edges g[data-id="'+CSS.escape(edge.id)+'"] .edge-hit')?.focus());};
+      hitPath.addEventListener('click',selectEdge);
+      hitPath.addEventListener('contextmenu',event=>{event.preventDefault();selectEdge(event);});
+      hitPath.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectEdge(event);}});
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',geom.d);path.setAttribute('class','edge-path'+(edge.id===selectedEdgeId?' selected':''));path.setAttribute('marker-end',edge.id===selectedEdgeId?'url(#arrowheadSelected)':'url(#arrowhead)');path.setAttribute('aria-hidden','true');
+      g.append(hitPath,path);
+      if(edge.label){const label=document.createElementNS('http://www.w3.org/2000/svg','text');label.setAttribute('x',geom.mx);label.setAttribute('y',geom.my-7);label.setAttribute('class','edge-label');label.textContent=edge.label;g.append(label);}
+      edgesGroup.append(g);
+    });
+  }
+  function renderInspector(){
+    const host=$('#inspectorContent');
+    const node=nodeById(selectedNodeId);const edge=edgeById(selectedEdgeId);
+    $('#selectionBadge').textContent=node?'Node selected':edge?'Connection selected':'Nothing selected';
+    if(node){
+      const options=[['start','Start'],['process','Process'],['decision','Decision'],['io','Input / Output'],['end','End']].map(([v,l])=>`<option value="${v}" ${node.type===v?'selected':''}>${l}</option>`).join('');
+      host.innerHTML=`<div class="field"><label for="nodeLabelInput">Label</label><textarea id="nodeLabelInput" maxlength="1000" rows="3" spellcheck="false">${escapeHtml(node.label)}</textarea><div class="field-note" id="labelCount">${node.label.length} / 1000</div></div>
+        <div class="field"><label for="nodeTypeSelect">Shape type</label><select id="nodeTypeSelect" class="type-select">${options}</select></div>
+        <div class="field"><label>Accent color</label><div class="color-options">${COLORS.map(c=>`<button class="color-swatch ${node.color===c.value?'chosen':''}" type="button" style="--swatch:${c.value}" data-color="${c.value}" title="${c.name}" aria-label="${c.name} accent"></button>`).join('')}</div></div>
+        <div class="inspector-divider" style="margin-top:19px"></div>
+        <div class="field"><label>Position</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><div><div class="field-note" style="margin-bottom:5px">X position</div><input id="nodeXInput" type="number" min="0" max="${STAGE_W-NODE_W}" value="${node.x}"></div><div><div class="field-note" style="margin-bottom:5px">Y position</div><input id="nodeYInput" type="number" min="0" max="${STAGE_H-NODE_H}" value="${node.y}"></div></div></div>
+        <div class="field"><label>Node ID</label><input value="${escapeHtml(node.id)}" readonly></div>
+        <div class="inspector-actions" style="margin-top:18px"><button class="button" id="duplicateNodeBtn">Duplicate</button><button class="button danger" id="inspectorDeleteBtn">Delete</button></div>`;
+      const labelInput=$('#nodeLabelInput');
+      labelInput.addEventListener('focus',()=>{propertyEditBefore=snapshotCore();});
+      labelInput.addEventListener('input',()=>{node.label=labelInput.value;const label=$('.node[data-id="'+CSS.escape(node.id)+'"] .node-label');if(label)label.textContent=node.label;currentLabelCount();scheduleSave();});
+      labelInput.addEventListener('blur',()=>{if(propertyEditBefore){commit(propertyEditBefore);propertyEditBefore=null;}});
+      $('#nodeTypeSelect').addEventListener('change',e=>{const before=snapshotCore();node.type=e.target.value;if(node.type==='start'||node.type==='end')node.color=TYPE_DEFAULTS[node.type].color;render();commit(before);});
+      $$('.color-swatch',host).forEach(btn=>btn.addEventListener('click',()=>{const before=snapshotCore();node.color=btn.dataset.color;render();commit(before);}));
+      const xInput=$('#nodeXInput'),yInput=$('#nodeYInput');
+      const updatePos=()=>{const before=snapshotCore();node.x=clamp(Number(xInput.value)||0,0,STAGE_W-NODE_W);node.y=clamp(Number(yInput.value)||0,0,STAGE_H-NODE_H);render();commit(before);};
+      xInput.addEventListener('change',updatePos);yInput.addEventListener('change',updatePos);
+      $('#duplicateNodeBtn').addEventListener('click',()=>duplicateNodeById(node.id,35,35));
+      $('#inspectorDeleteBtn').addEventListener('click',deleteSelection);
+      return;
+    }
+    if(edge){
+      const from=nodeById(edge.from),to=nodeById(edge.to);
+      host.innerHTML=`<div class="field"><label for="edgeLabelInput">Connection label</label><input id="edgeLabelInput" maxlength="100" value="${escapeHtml(edge.label)}" placeholder="e.g. Yes, No, Next"></div>
+        <div class="field"><label>From</label><input value="${escapeHtml(from?from.label:'Missing node')}" readonly></div>
+        <div class="field"><label>To</label><input value="${escapeHtml(to?to.label:'Missing node')}" readonly></div>
+        <div class="field-note">Labels like “Yes” and “No” make decision branches easier to follow.</div>
+        <div class="inspector-actions" style="margin-top:18px"><button class="button danger" id="inspectorDeleteBtn">Delete connection</button></div>`;
+      const edgeLabelInput=$('#edgeLabelInput');edgeLabelInput.addEventListener('focus',()=>{propertyEditBefore=snapshotCore();});
+      edgeLabelInput.addEventListener('input',()=>{edge.label=edgeLabelInput.value;scheduleSave();renderEdges();});
+      edgeLabelInput.addEventListener('blur',()=>{if(propertyEditBefore){commit(propertyEditBefore);propertyEditBefore=null;}});
+      $('#inspectorDeleteBtn').addEventListener('click',deleteSelection);return;
+    }
+    host.innerHTML='<div class="empty-inspector"><svg viewBox="0 0 24 24" fill="none"><path d="M5 4h14v16H5zM8 8h8M8 12h5M8 16h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Nothing selected</strong>Click a node or connection to edit its properties.</div>';
+  }
+  function updateStatus(){
+    $('#nodeCount').textContent=nodes.length+' node'+(nodes.length===1?'':'s');
+    $('#edgeCount').textContent=edges.length+' connection'+(edges.length===1?'':'s');
+    $('#selectionStatus').textContent=nodeById(selectedNodeId)?'Node selected':edgeById(selectedEdgeId)?'Connection selected':connecting?'Connect mode':'No selection';
+    $('#deleteBtn').disabled=!(selectedNodeId||selectedEdgeId);
+    $('#canvasEmpty').style.display=nodes.length?'none':'block';
+  }
+  function revealNode(id){
+    const node=nodeById(id);if(!node)return;
+    selectedNodeId=id;selectedEdgeId=null;searchMatchId=id;
+    renderNodesOnly();renderEdges();renderInspector();updateStatus();scheduleSave();
+    const targetLeft=node.x*zoom+(NODE_W*zoom)/2-viewport.clientWidth/2;
+    const targetTop=node.y*zoom+(NODE_H*zoom)/2-viewport.clientHeight/2;
+    viewport.scrollLeft=clamp(targetLeft,0,Math.max(0,viewport.scrollWidth-viewport.clientWidth));
+    viewport.scrollTop=clamp(targetTop,0,Math.max(0,viewport.scrollHeight-viewport.clientHeight));
+  }
+  function findNextNode(){
+    const input=$('#nodeSearchInput'),query=input.value.trim().toLocaleLowerCase();
+    if(!query){notify('Type part of a node label to search');input.focus();return;}
+    const matches=nodes.filter(n=>n.label.toLocaleLowerCase().includes(query));
+    if(!matches.length){searchMatchId=null;renderNodesOnly();notify('No matching nodes found');return;}
+    const current=matches.findIndex(n=>n.id===searchMatchId);const nextIndex=(current+1+matches.length)%matches.length;const next=matches[nextIndex];
+    revealNode(next.id);notify(`Match ${nextIndex+1} of ${matches.length}`);
+  }
+  function duplicateNodeById(id,dx=GRID_SIZE*2,dy=GRID_SIZE*2){
+    const node=nodeById(id);if(!node)return null;
+    const before=snapshotCore();
+    const copy={...node,id:makeId(),x:clamp(node.x+dx,0,STAGE_W-NODE_W),y:clamp(node.y+dy,0,STAGE_H-NODE_H),label:(node.label+' copy').slice(0,1000)};
+    if(snapEnabled){copy.x=clamp(snapToGrid(copy.x),0,STAGE_W-NODE_W);copy.y=clamp(snapToGrid(copy.y),0,STAGE_H-NODE_H);}
+    nodes.push(copy);selectedNodeId=copy.id;selectedEdgeId=null;searchMatchId=null;render();commit(before);notify('Node duplicated');return copy;
+  }
+  function nudgeSelectedNode(dx,dy,precise=false){
+    const node=nodeById(selectedNodeId);if(!node)return;
+    const before=snapshotCore();
+    node.x=clamp(precise?Math.round(node.x+dx):snapToGrid(node.x+dx),0,STAGE_W-NODE_W);node.y=clamp(precise?Math.round(node.y+dy):snapToGrid(node.y+dy),0,STAGE_H-NODE_H);
+    const el=$('.node[data-id="'+CSS.escape(node.id)+'"]');if(el){el.style.left=node.x+'px';el.style.top=node.y+'px';}
+    renderEdges();renderInspector();updateStatus();commit(before);
+  }
+  function autoArrange(){
+    if(nodes.length<2){notify('Add at least two nodes to use Auto Layout');return;}
+    const byId=new Map(nodes.map(n=>[n.id,n]));
+    const outgoing=new Map(nodes.map(n=>[n.id,[]]));
+    const indegree=new Map(nodes.map(n=>[n.id,0]));
+    edges.forEach(e=>{if(byId.has(e.from)&&byId.has(e.to)){outgoing.get(e.from).push(e.to);indegree.set(e.to,indegree.get(e.to)+1);}});
+    const rank=new Map(nodes.map(n=>[n.id,0]));
+    const queue=nodes.filter(n=>indegree.get(n.id)===0).sort((a,b)=>a.y-b.y||a.x-b.x).map(n=>n.id);
+    while(queue.length){
+      const id=queue.shift();
+      for(const next of outgoing.get(id)){
+        rank.set(next,Math.max(rank.get(next),rank.get(id)+1));
+        indegree.set(next,indegree.get(next)-1);
+        if(indegree.get(next)===0)queue.push(next);
+      }
+    }
+    const maxKnown=Math.max(0,...rank.values());
+    const leftovers=nodes.filter(n=>indegree.get(n.id)>0).sort((a,b)=>a.y-b.y||a.x-b.x);
+    if(leftovers.length)leftovers.forEach(n=>rank.set(n.id,maxKnown+1));
+    const levels=[...new Set(nodes.map(n=>rank.get(n.id)))].sort((a,b)=>a-b);
+    const cols=Math.max(1,Math.min(6,Math.floor((STAGE_W-100)/(NODE_W+48))));
+    const groups=levels.map(level=>({level,nodes:nodes.filter(n=>rank.get(n.id)===level).sort((a,b)=>a.x-b.x||a.y-b.y)}));
+    const totalRows=groups.reduce((sum,g)=>sum+Math.ceil(g.nodes.length/cols),0);
+    const rowPitch=snapEnabled?Math.ceil((NODE_H+14)/GRID_SIZE)*GRID_SIZE:NODE_H+14;
+    const maxUsableY=snapEnabled?Math.floor((STAGE_H-NODE_H)/GRID_SIZE)*GRID_SIZE:STAGE_H-NODE_H;
+    const maxRows=Math.floor((maxUsableY-35)/rowPitch)+1;
+    if(totalRows>maxRows){notify('This diagram is too large for a tidy one-screen layout. Arrange it in smaller sections or move nodes manually.');return;}
+    const before=snapshotCore();let rowIndex=0;
+    groups.forEach(group=>{
+      for(let offset=0;offset<group.nodes.length;offset+=cols){
+        const row=group.nodes.slice(offset,offset+cols);
+        const rowWidth=row.length*NODE_W+(row.length-1)*48;
+        const startX=(STAGE_W-rowWidth)/2;
+        row.forEach((node,index)=>{
+          node.x=Math.round(startX+index*(NODE_W+48));
+          node.y=Math.round(35+rowIndex*rowPitch);
+          if(snapEnabled){node.x=clamp(snapToGrid(node.x),0,STAGE_W-NODE_W);node.y=clamp(snapToGrid(node.y),0,STAGE_H-NODE_H);}
+        });
+        rowIndex++;
+      }
+    });
+    selectedNodeId=null;selectedEdgeId=null;searchMatchId=null;render();commit(before);
+    notify(leftovers.length?'Layout applied; cyclic components share the final lane':'Flowchart arranged into clean layers');
+    fitToContent();scheduleSave();
+  }
+
+  function deleteSelection(){
+    if(!selectedNodeId&&!selectedEdgeId)return;
+    const before=snapshotCore();
+    if(selectedNodeId){const id=selectedNodeId;nodes=nodes.filter(n=>n.id!==id);edges=edges.filter(e=>e.from!==id&&e.to!==id);selectedNodeId=null;notify('Node and related connections deleted');}
+    else{edges=edges.filter(e=>e.id!==selectedEdgeId);selectedEdgeId=null;notify('Connection deleted');}
+    render();commit(before);
+  }
+
+  function setZoom(next,preserveCenter=true){
+    next=clamp(next,.25,1.5);
+    let centerX=viewport.clientWidth/(2*zoom),centerY=viewport.clientHeight/(2*zoom);
+    if(preserveCenter){centerX=(viewport.scrollLeft+viewport.clientWidth/2)/zoom;centerY=(viewport.scrollTop+viewport.clientHeight/2)/zoom;}
+    zoom=next;stage.style.transform=`scale(${zoom})`;
+    sizer.style.width=(STAGE_W*zoom)+'px';sizer.style.height=(STAGE_H*zoom)+'px';
+    $('#zoomReadout').textContent=Math.round(zoom*100)+'%';
+    if(preserveCenter){viewport.scrollLeft=Math.max(0,centerX*zoom-viewport.clientWidth/2);viewport.scrollTop=Math.max(0,centerY*zoom-viewport.clientHeight/2);}
+  }
+  function fitToContent(){
+    if(!nodes.length){setZoom(.75,false);viewport.scrollLeft=0;viewport.scrollTop=0;return;}
+    const minX=Math.min(...nodes.map(n=>n.x)),minY=Math.min(...nodes.map(n=>n.y));
+    const maxX=Math.max(...nodes.map(n=>n.x+NODE_W)),maxY=Math.max(...nodes.map(n=>n.y+NODE_H));
+    const pad=110;const width=Math.max(300,maxX-minX+pad*2),height=Math.max(260,maxY-minY+pad*2);
+    const minFitZoom=viewport.clientWidth<=560?.45:.25;const next=clamp(Math.min((viewport.clientWidth-44)/width,(viewport.clientHeight-44)/height,1.25),minFitZoom,1.5);
+    setZoom(next,false);viewport.scrollLeft=Math.max(0,(minX-pad)*zoom);viewport.scrollTop=Math.max(0,(minY-pad)*zoom);
+  }
+  function saveProjectFile(){downloadBlob(new Blob([JSON.stringify(stateSnapshot(),null,2)],{type:'application/json'}),safeFileName(projectNameInput.value)+'.json');notify('Editable project JSON downloaded');}
+  function safeFileName(value){return String(value||'flowchart').trim().replace(/[^a-z0-9-_]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,60)||'flowchart';}
+  function downloadBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function wrapText(text,maxChars){
+    const lines=[];
+    const paragraphs=String(text??'').split(/\n/);
+    for(const paragraph of paragraphs){
+      if(paragraph===''){lines.push('');continue;}
+      let line='';
+      for(const word of paragraph.split(/\s+/)){
+        const parts=[];let piece='';
+        for(const ch of Array.from(word)){if(Array.from(piece).length>=maxChars){parts.push(piece);piece='';}piece+=ch;}
+        if(piece||!parts.length)parts.push(piece);
+        for(const part of parts){
+          if(!line){line=part;continue;}
+          if(Array.from(line+' '+part).length>maxChars){lines.push(line);line=part;}else line+=' '+part;
+        }
+      }
+      if(line)lines.push(line);
+    }
+    if(lines.length>6){lines.length=6;const last=Array.from(lines[5]);lines[5]=last.slice(0,Math.max(1,maxChars-1)).join('')+'…';}
+    return lines.length?lines:[''];
+  }
+  function exportDimensions(){
+    if(!nodes.length)return {minX:0,minY:0,pad:0,width:760,height:420};
+    const pad=70;
+    const minX=Math.min(...nodes.map(n=>n.x)),minY=Math.min(...nodes.map(n=>n.y));
+    const maxX=Math.max(...nodes.map(n=>n.x+NODE_W)),maxY=Math.max(...nodes.map(n=>n.y+NODE_H));
+    return {minX,minY,pad,width:Math.ceil(maxX-minX+pad*2),height:Math.ceil(maxY-minY+pad*2)};
+  }
+  function exportSvgString(){
+    const {minX,minY,pad,width:outW,height:outH}=exportDimensions();
+    const transform=`translate(${pad-minX},${pad-minY})`;
+    if(!nodes.length)return `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420"><rect width="100%" height="100%" fill="#090f1b"/><rect x="1" y="1" width="758" height="418" rx="18" fill="none" stroke="#263950"/><text x="380" y="192" fill="#e8f2ff" font-family="Inter,Arial,sans-serif" font-size="21" font-weight="700" text-anchor="middle">Your canvas is clear</text><text x="380" y="226" fill="#8d9bb2" font-family="Inter,Arial,sans-serif" font-size="13" text-anchor="middle">Add a shape to begin building your flowchart.</text></svg>`;
+    const defs=`<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7.3" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#6f91b4"/></marker><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity=".24"/></filter></defs>`;
+    const edgeMarkup=edges.map(e=>{
+      const geom=edgeGeometry(e);if(!geom)return'';
+      const label=e.label?`<text x="${geom.mx}" y="${geom.my-8}" text-anchor="middle" fill="#d0dced" font-size="12" font-family="Inter,Arial,sans-serif" stroke="#0a1220" stroke-width="5" paint-order="stroke">${escapeXml(e.label)}</text>`:'';
+      return `<path d="${geom.d}" fill="none" stroke="#6f91b4" stroke-width="2.2" marker-end="url(#arrow)"/>${label}`;
+    }).join('');
+    const nodeMarkup=nodes.map(n=>{
+      const x=n.x,y=n.y,w=NODE_W,h=NODE_H,cx=x+w/2,cy=y+h/2;let shape='';
+      if(n.type==='decision')shape=`<polygon points="${cx},${y+3} ${x+w-3},${cy} ${cx},${y+h-3} ${x+3},${cy}" fill="#111b2c" stroke="${n.color}" stroke-width="1.8"/>`;
+      else if(n.type==='io')shape=`<polygon points="${x+24},${y+1} ${x+w-1},${y+1} ${x+w-24},${y+h-1} ${x+1},${y+h-1}" fill="#111b2c" stroke="${n.color}" stroke-width="1.8"/>`;
+      else if(n.type==='start'||n.type==='end')shape=`<rect x="${x+1}" y="${y+1}" width="${w-2}" height="${h-2}" rx="49" fill="#102329" stroke="${n.color}" stroke-width="1.8"/>`;
+      else shape=`<rect x="${x+1}" y="${y+1}" width="${w-2}" height="${h-2}" rx="13" fill="#111b2c" stroke="${n.color}" stroke-width="1.8"/>`;
+      const lines=wrapText(n.label,n.type==='decision'?13:n.type==='io'?19:22);
+      const fontSize=Math.max(7.5,Math.min(13,82/(Math.max(1,lines.length)*1.25)));
+      const lineH=fontSize*1.25;const startY=cy-((lines.length-1)*lineH)/2+fontSize*.32;
+      const text=lines.map((line,i)=>`<tspan x="${cx}" y="${startY+i*lineH}">${escapeXml(line)}</tspan>`).join('');
+      return `<g filter="url(#shadow)">${shape}<text text-anchor="middle" dominant-baseline="middle" fill="#e8f2ff" font-size="${fontSize}" font-weight="600" font-family="Inter,Arial,sans-serif">${text}</text></g>`;
+    }).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${outW} ${outH}"><rect width="100%" height="100%" fill="#090f1b"/>${defs}<g transform="${transform}">${edgeMarkup}${nodeMarkup}</g></svg>`;
+  }
+  function exportSvg(){
+    const svg=exportSvgString();downloadBlob(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),safeFileName(projectNameInput.value)+'.svg');notify('SVG exported — crisp at any size');
+  }
+  function renderDiagramBlob(scale=2,type='image/png',quality=.96){
+    return new Promise((resolve,reject)=>{
+      const dims=exportDimensions();const svg=exportSvgString();const svgBlob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(svgBlob);const img=new Image();
+      img.onload=()=>{
+        try{
+          const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(dims.width*scale));canvas.height=Math.max(1,Math.round(dims.height*scale));
+          const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas is not available.');ctx.fillStyle='#090f1b';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.setTransform(scale,0,0,scale,0,0);ctx.drawImage(img,0,0,dims.width,dims.height);
+          canvas.toBlob(blob=>{URL.revokeObjectURL(url);if(blob)resolve({blob,width:canvas.width,height:canvas.height,diagramWidth:dims.width,diagramHeight:dims.height});else reject(new Error('Image encoding failed.'));},type,quality);
+        }catch(err){URL.revokeObjectURL(url);reject(err);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not render the flowchart image.'));};img.src=url;
+    });
+  }
+  async function exportPng(){
+    try{const result=await renderDiagramBlob(2,'image/png');downloadBlob(result.blob,safeFileName(projectNameInput.value)+'.png');notify('High-resolution PNG exported');}
+    catch(error){notify(error.message||'PNG export failed. Try SVG export.');}
+  }
+  async function copyImage(){
+    try{
+      if(!navigator.clipboard||!navigator.clipboard.write||typeof ClipboardItem==='undefined')throw new Error('Image clipboard access is not supported in this browser context. Try HTTPS or localhost.');
+      // Pass the render promise directly to ClipboardItem so clipboard permission is
+      // requested while the click's user activation is still active.
+      const pngPromise=renderDiagramBlob(2,'image/png').then(result=>result.blob);
+      await navigator.clipboard.write([new ClipboardItem({'image/png':pngPromise})]);
+      notify('Flowchart image copied — paste it wherever you need it');
+    }catch(error){notify(error.message||'Could not copy image. Check clipboard permissions and try again.');}
+  }
+  function concatUint8(parts){const total=parts.reduce((sum,p)=>sum+p.length,0);const result=new Uint8Array(total);let offset=0;for(const part of parts){result.set(part,offset);offset+=part.length;}return result;}
+  async function exportPdf(){
+    try{
+      const result=await renderDiagramBlob(2,'image/jpeg',.97);const jpg=new Uint8Array(await result.blob.arrayBuffer());
+      const encoder=new TextEncoder();const chunks=[];let byteLength=0;const offsets=[0];
+      const addBytes=bytes=>{chunks.push(bytes);byteLength+=bytes.length;};const addText=value=>addBytes(encoder.encode(value));
+      const pageW=(result.diagramWidth*.75).toFixed(2),pageH=(result.diagramHeight*.75).toFixed(2);
+      addText('%PDF-1.4\n% Flux PDF Export\n');
+      offsets[1]=byteLength;addText('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+      offsets[2]=byteLength;addText('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+      offsets[3]=byteLength;addText(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+      offsets[4]=byteLength;addText(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${result.width} /Height ${result.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);addBytes(jpg);addText('\nendstream\nendobj\n');
+      const content=`q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im0 Do\nQ\n`;
+      offsets[5]=byteLength;addText(`5 0 obj\n<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
+      const xrefOffset=byteLength;addText('xref\n0 6\n0000000000 65535 f \n');
+      for(let i=1;i<=5;i++)addText(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+      addText(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+      const pdfBytes=concatUint8(chunks);downloadBlob(new Blob([pdfBytes],{type:'application/pdf'}),safeFileName(projectNameInput.value)+'.pdf');notify('PDF exported successfully');
+    }catch(error){notify(error.message||'PDF export failed. Try exporting as SVG or PNG.');}
+  }
+  function openExportMenu(){ $('#exportBackdrop').classList.add('open');$('#exportPdfBtn').focus(); }
+  function closeExportMenu(){ $('#exportBackdrop').classList.remove('open');$('#exportMenuBtn').focus(); }
+  function importProjectFile(file){
+    if(!file)return;
+    if(file.size>5*1024*1024){notify('Project JSON is larger than the 5 MB safety limit');$('#fileInput').value='';return;}
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(String(reader.result));
+        if(!data||typeof data!=='object'||!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error('This file does not look like a Flux project.');
+        const nextNodes=normalizeNodes(data.nodes);const nextEdges=normalizeEdges(data.edges,nextNodes);
+        const skippedNodes=Math.max(0,data.nodes.length-nextNodes.length),skippedEdges=Math.max(0,data.edges.length-nextEdges.length);
+        const beforeImport=snapshotCore();
+        applySnapshot({name:data.name||'Imported flowchart',nodes:nextNodes,edges:nextEdges},false);
+        commit(beforeImport);
+        snapEnabled=typeof data.snapEnabled==='boolean'?data.snapEnabled:true;
+        showGrid=typeof data.showGrid==='boolean'?data.showGrid:true;syncGridControls();
+        if(data.view&&typeof data.view==='object'){
+          setZoom(clamp(Number(data.view.zoom)||.75,.25,1.5),false);
+          requestAnimationFrame(()=>{viewport.scrollLeft=clamp(Number(data.view.scrollLeft)||0,0,Math.max(0,viewport.scrollWidth-viewport.clientWidth));viewport.scrollTop=clamp(Number(data.view.scrollTop)||0,0,Math.max(0,viewport.scrollHeight-viewport.clientHeight));scheduleSave();});
+        }else fitToContent();
+        notify(skippedNodes||skippedEdges?`Opened with ${skippedNodes} invalid node(s) and ${skippedEdges} invalid connection(s) skipped`:'Project opened successfully');
+      }catch(error){notify(error.message||'Could not open that project file.');}
+      $('#fileInput').value='';
+    };
+    reader.onerror=()=>{notify('Could not read that file.');$('#fileInput').value='';};
+    reader.readAsText(file);
+  }
+  function closeTemplateMenu(){
+    $('#templateMenu').hidden=true;$('#templatesBtn').setAttribute('aria-expanded','false');
+  }
+  function toggleTemplateMenu(){
+    const menu=$('#templateMenu');menu.hidden=!menu.hidden;$('#templatesBtn').setAttribute('aria-expanded',String(!menu.hidden));
+  }
+  function loadTemplate(key){
+    const templates={
+      onboarding:{name:'SaaS User Onboarding Flow',nodes:[
+        ['start','New user arrives',720,35],['process','Create account',720,175],['process','Verify email',720,315],['decision','Email verified?',720,455],
+        ['process','Resend verification',300,625],['io','Show verification help',1180,625],['process','Complete profile',720,625],
+        ['process','Set up workspace',720,775],['process','Invite teammates',720,925],['end','Onboarding complete',720,1065]
+      ],edges:[[0,1,''],[1,2,''],[2,3,''],[3,6,'Yes'],[3,4,'No'],[4,5,'Still stuck?'],[5,2,'Try again'],[6,7,''],[7,8,''],[8,9,'']]},
+      checkout:{name:'E-Commerce Checkout & Payment Workflow',nodes:[
+        ['start','Shopping cart',720,35],['process','Review cart',720,175],['process','Enter shipping details',720,315],['process','Choose delivery option',720,455],['process','Select payment method',720,595],['decision','Payment successful?',720,735],
+        ['process','Retry payment',1120,900],['io','Show payment error',1120,1040],['process','Create order',320,900],['end','Order confirmed',320,1040]
+      ],edges:[[0,1,''],[1,2,''],[2,3,''],[3,4,''],[4,5,''],[5,8,'Yes'],[5,6,'No'],[6,7,''],[7,4,'Retry'],[8,9,'']]},
+      incident:{name:'Cybersecurity Incident Response Plan',nodes:[
+        ['start','Security alert detected',720,35],['process','Triage and validate alert',720,175],['decision','Confirmed incident?',720,315],
+        ['process','Document false positive',280,485],['end','Close alert',280,635],['process','Contain affected systems',1160,485],['process','Investigate and eradicate',1160,635],['process','Recover services',1160,785],['process','Post-incident review',1160,935],['end','Incident resolved',1160,1075]
+      ],edges:[[0,1,''],[1,2,''],[2,3,'No'],[3,4,''],[2,5,'Yes'],[5,6,''],[6,7,''],[7,8,''],[8,9,'']]}
+    };
+    const template=templates[key];if(!template)return;
+    const before=snapshotCore();
+    const idMap=template.nodes.map(item=>makeId('t'));
+    nodes=template.nodes.map((item,index)=>({id:idMap[index],type:item[0],label:item[1],x:item[2],y:item[3],color:TYPE_DEFAULTS[item[0]].color}));
+    edges=template.edges.map(([from,to,label])=>({id:makeId('e'),from:idMap[from],to:idMap[to],label}));
+    projectNameInput.value=template.name;selectedNodeId=null;selectedEdgeId=null;connecting=false;connectingFrom=null;setConnectButton();render();commit(before);closeTemplateMenu();
+    requestAnimationFrame(()=>{fitToContent();scheduleSave();});notify(template.name+' loaded');
+  }
+
+  function createSample(){
+    nodes=[
+      {id:'sample-start',type:'start',label:'Start',x:450,y:70,color:'#47e6a1'},
+      {id:'sample-process',type:'process',label:'Receive request',x:450,y:225,color:'#00e5ff'},
+      {id:'sample-decision',type:'decision',label:'Valid request?',x:450,y:385,color:'#ffbf69'},
+      {id:'sample-yes',type:'process',label:'Process request',x:140,y:590,color:'#00e5ff'},
+      {id:'sample-no',type:'io',label:'Send error message',x:760,y:590,color:'#4facfe'},
+      {id:'sample-end-yes',type:'end',label:'Complete',x:140,y:795,color:'#47e6a1'},
+      {id:'sample-end-no',type:'end',label:'Stop',x:760,y:795,color:'#47e6a1'}
+    ];
+    edges=[
+      {id:'sample-e1',from:'sample-start',to:'sample-process',label:''},
+      {id:'sample-e2',from:'sample-process',to:'sample-decision',label:''},
+      {id:'sample-e3',from:'sample-decision',to:'sample-yes',label:'Yes'},
+      {id:'sample-e4',from:'sample-decision',to:'sample-no',label:'No'},
+      {id:'sample-e5',from:'sample-yes',to:'sample-end-yes',label:''},
+      {id:'sample-e6',from:'sample-no',to:'sample-end-no',label:''}
+    ];
+  }
+
+  // Toolbar and shape-library commands.
+  $$('[data-add]').forEach(button=>button.addEventListener('click',()=>addNode(button.dataset.add)));
+  $('#connectBtn').addEventListener('click',toggleConnect);$('#sideConnectBtn').addEventListener('click',toggleConnect);
+  $('#deleteBtn').addEventListener('click',deleteSelection);$('#undoBtn').addEventListener('click',undo);$('#redoBtn').addEventListener('click',redo);
+  const fitAndSave=()=>{fitToContent();scheduleSave();};
+  $('#fitBtn').addEventListener('click',fitAndSave);$('#sideFitBtn').addEventListener('click',fitAndSave);$('#zoomFitBtn').addEventListener('click',fitAndSave);
+  $('#autoArrangeBtn').addEventListener('click',autoArrange);$('#gridBtn').addEventListener('click',toggleGrid);$('#snapBtn').addEventListener('click',toggleSnap);
+  $('#searchNextBtn').addEventListener('click',findNextNode);
+  $('#nodeSearchInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();findNextNode();}else if(event.key==='Escape'){event.currentTarget.value='';searchMatchId=null;renderNodesOnly();}});
+  $('#nodeSearchInput').addEventListener('input',()=>{if(!$('#nodeSearchInput').value.trim()){searchMatchId=null;renderNodesOnly();}});
+  $('#zoomInBtn').addEventListener('click',()=>{setZoom(zoom+.1);scheduleSave();});$('#zoomOutBtn').addEventListener('click',()=>{setZoom(zoom-.1);scheduleSave();});
+  $('#exportMenuBtn').addEventListener('click',openExportMenu);$('#sideExportBtn').addEventListener('click',openExportMenu);$('#saveJsonBtn').addEventListener('click',saveProjectFile);
+  $('#copyImageBtn').addEventListener('click',copyImage);
+  $('#downloadRecoveryBtn').addEventListener('click',()=>{if(recoveryRawData===null)return;downloadBlob(new Blob([recoveryRawData],{type:'text/plain;charset=utf-8'}),'Flux_recovery_copy.txt');notify('Saved recovery data downloaded');});
+  $('#templatesBtn').addEventListener('click',event=>{event.stopPropagation();toggleTemplateMenu();});
+  $$('[data-template]').forEach(button=>button.addEventListener('click',()=>loadTemplate(button.dataset.template)));
+  document.addEventListener('click',event=>{if(!event.target.closest('.template-control'))closeTemplateMenu();});
+  $('#clearCanvasBtn').addEventListener('click',()=>{ $('#modalBackdrop').classList.add('open');$('#confirmNewBtn').focus(); });
+  $('#exportPdfBtn').addEventListener('click',()=>{closeExportMenu();exportPdf();});
+  $('#exportSvgBtn').addEventListener('click',()=>{closeExportMenu();exportSvg();});
+  $('#exportPngBtn').addEventListener('click',()=>{closeExportMenu();exportPng();});
+  $('#exportJsonBtn').addEventListener('click',()=>{closeExportMenu();saveProjectFile();});
+  $('#cancelExportBtn').addEventListener('click',closeExportMenu);
+  $('#exportBackdrop').addEventListener('click',event=>{if(event.target===$('#exportBackdrop'))closeExportMenu();});
+  $('#importBtn').addEventListener('click',()=>$('#fileInput').click());$('#fileInput').addEventListener('change',event=>importProjectFile(event.target.files[0]));
+  projectNameInput.addEventListener('focus',()=>{projectNameBefore=snapshotCore();});
+  projectNameInput.addEventListener('input',scheduleSave);
+  projectNameInput.addEventListener('blur',()=>{if(!projectNameInput.value.trim())projectNameInput.value='Untitled flowchart';if(projectNameBefore){commit(projectNameBefore);projectNameBefore=null;}scheduleSave();});
+  $('#newBtn').addEventListener('click',()=>{ $('#modalBackdrop').classList.add('open');$('#confirmNewBtn').focus(); });
+  $('#cancelNewBtn').addEventListener('click',()=>$('#modalBackdrop').classList.remove('open'));
+  $('#modalBackdrop').addEventListener('click',event=>{if(event.target===$('#modalBackdrop'))$('#modalBackdrop').classList.remove('open');});
+  $('#confirmNewBtn').addEventListener('click',()=>{
+    const before=snapshotCore();$('#modalBackdrop').classList.remove('open');nodes=[];edges=[];projectNameInput.value='Untitled flowchart';selectedNodeId=null;selectedEdgeId=null;connecting=false;connectingFrom=null;setConnectButton();render();commit(before);scheduleSave();setZoom(.75,false);viewport.scrollLeft=0;viewport.scrollTop=0;notify('Canvas cleared — use Undo to restore');
+  });
+  viewport.addEventListener('click',event=>{
+    if(event.target===viewport||event.target===sizer||event.target===stage||event.target===nodeLayer||event.target===edgeSvg){
+      selectedNodeId=null;selectedEdgeId=null;renderNodesOnly();renderEdges();renderInspector();updateStatus();scheduleSave();
+    }
+  });
+  // Reject native HTML drag-and-drop gestures on the canvas. This does not
+  // cancel wheel, trackpad, scrollbar, or browser-native touch scrolling.
+  // Editable node labels retain normal text-editing and text-selection behavior.
+  viewport.addEventListener('dragstart',event=>{
+    const target=event.target instanceof Element?event.target:null;
+    if(target&&target.closest('input,textarea,select,[contenteditable="true"]'))return;
+    event.preventDefault();
+  },{capture:true});
+  // Deliberately no pointerdown/move/up or touchmove pan handlers are bound to
+  // viewport, sizer, stage, or nodeLayer. Only onNodePointerDown() can initiate
+  // custom dragging, and it is bound directly to .node elements.
+  viewport.addEventListener('wheel',event=>{
+    if(event.ctrlKey||event.metaKey){event.preventDefault();setZoom(zoom+(event.deltaY<0?.06:-.06));scheduleSave();}
+  },{passive:false});
+  window.addEventListener('keydown',event=>{
+    const target=event.target;const editing=!!(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName)));
+    const mod=event.ctrlKey||event.metaKey;
+    if(event.key==='Escape'){
+      if($('#modalBackdrop').classList.contains('open'))$('#modalBackdrop').classList.remove('open');
+      if($('#exportBackdrop').classList.contains('open'))closeExportMenu();
+      closeTemplateMenu();
+      if(connecting){connecting=false;connectingFrom=null;setConnectButton();notify('Connect mode cancelled');}
+      if(document.activeElement&&document.activeElement.isContentEditable)document.activeElement.blur();
+      return;
+    }
+    if(mod&&event.key.toLowerCase()==='s'){event.preventDefault();persistLocal();notify('Saved in this browser');return;}
+    if(mod&&event.key.toLowerCase()==='z'&&!event.shiftKey){if(!editing){event.preventDefault();undo();}return;}
+    if((mod&&event.key.toLowerCase()==='y')||(mod&&event.shiftKey&&event.key.toLowerCase()==='z')){if(!editing){event.preventDefault();redo();}return;}
+    if(!editing&&mod&&event.key.toLowerCase()==='d'){if(selectedNodeId){event.preventDefault();duplicateNodeById(selectedNodeId);}return;}
+    if(!editing&&mod&&event.key.toLowerCase()==='c'&&selectedNodeId){event.preventDefault();clipboardNode=clone(nodeById(selectedNodeId));notify('Node copied inside Flux');return;}
+    if(!editing&&mod&&event.key.toLowerCase()==='v'&&clipboardNode){event.preventDefault();const base=nodeById(selectedNodeId)||clipboardNode;const before=snapshotCore();const copy={...clone(clipboardNode),id:makeId(),x:clamp(base.x+GRID_SIZE*2,0,STAGE_W-NODE_W),y:clamp(base.y+GRID_SIZE*2,0,STAGE_H-NODE_H),label:String(clipboardNode.label||'Node').slice(0,980)};if(snapEnabled){copy.x=clamp(snapToGrid(copy.x),0,STAGE_W-NODE_W);copy.y=clamp(snapToGrid(copy.y),0,STAGE_H-NODE_H);}nodes.push(copy);selectedNodeId=copy.id;selectedEdgeId=null;render();commit(before);notify('Node pasted');return;}
+    if(!editing&&mod&&event.shiftKey&&event.key.toLowerCase()==='g'){event.preventDefault();toggleSnap();return;}
+    if(!editing&&mod&&!event.shiftKey&&event.key.toLowerCase()==='g'){event.preventDefault();toggleGrid();return;}
+    if(!editing&&selectedNodeId&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
+      event.preventDefault();const step=event.shiftKey?1:(snapEnabled?GRID_SIZE:10);
+      nudgeSelectedNode(event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0,event.shiftKey);return;
+    }
+    if(!editing&&(event.key==='Delete'||event.key==='Backspace')){if(selectedNodeId||selectedEdgeId){event.preventDefault();deleteSelection();}}
+  });
+  window.addEventListener('beforeunload',()=>{if(hasUnsavedChanges)persistLocal();});
+  window.addEventListener('resize',()=>{scheduleSave();});
+  let scrollSaveTimer=null;
+  viewport.addEventListener('scroll',()=>{if(suppressViewAutosave)return;clearTimeout(scrollSaveTimer);scrollSaveTimer=setTimeout(scheduleSave,180);},{passive:true});
+
+  // Restore the most recent browser-local project, including preferences, selection, zoom and scroll.
+  let startupView=null,startupSelection=null,loadedSavedProject=false,startupRecoveryIssue=false,startupStorageUnavailable=false;
+  suppressViewAutosave=true;
+  try{
+    const stored=localStorage.getItem(STORAGE_KEY);
+    if(stored){
+      const data=JSON.parse(stored);
+      if(data&&Array.isArray(data.nodes)&&Array.isArray(data.edges)){
+        nodes=normalizeNodes(data.nodes);edges=normalizeEdges(data.edges,nodes);projectNameInput.value=String(data.name||'Untitled flowchart').slice(0,100);
+        snapEnabled=typeof data.snapEnabled==='boolean'?data.snapEnabled:true;
+        showGrid=typeof data.showGrid==='boolean'?data.showGrid:true;
+        startupView=data.view&&typeof data.view==='object'?data.view:null;startupSelection=data.selection&&typeof data.selection==='object'?data.selection:null;loadedSavedProject=true;
+      }else throw new Error('Invalid saved state');
+    }else{createSample();projectNameInput.value='Request handling flow';}
+  }catch(e){
+    try{
+      recoveryRawData=localStorage.getItem(STORAGE_KEY);
+      if(recoveryRawData!==null){startupRecoveryIssue=true;localStorage.setItem(STORAGE_KEY+'-recovery-copy',recoveryRawData);}
+      else startupStorageUnavailable=true;
+    }catch(ignore){startupStorageUnavailable=true;}
+    createSample();projectNameInput.value='Request handling flow';
+  }
+  zoom=startupView?clamp(Number(startupView.zoom)||.75,.25,1.5):.75;
+  if(startupSelection){
+    selectedNodeId=nodes.some(n=>n.id===startupSelection.nodeId)?startupSelection.nodeId:null;
+    selectedEdgeId=edges.some(e=>e.id===startupSelection.edgeId)?startupSelection.edgeId:null;
+    if(selectedNodeId)selectedEdgeId=null;
+  }
+  setZoom(zoom,false);syncGridControls();render();markSaved(startupRecoveryIssue?'Saved data needs recovery':startupStorageUnavailable?'Autosave unavailable':'Changes saved automatically');
+  $('#downloadRecoveryBtn').hidden=!startupRecoveryIssue||recoveryRawData===null;
+  requestAnimationFrame(()=>{
+    if(startupView){
+      const maxLeft=Math.max(0,viewport.scrollWidth-viewport.clientWidth),maxTop=Math.max(0,viewport.scrollHeight-viewport.clientHeight);
+      viewport.scrollLeft=clamp(Number(startupView.scrollLeft)||0,0,maxLeft);viewport.scrollTop=clamp(Number(startupView.scrollTop)||0,0,maxTop);
+    }else if(!loadedSavedProject){fitToContent();}
+    // Do not overwrite malformed saved data until the user intentionally changes the project.
+    if(!loadedSavedProject&&!startupRecoveryIssue)persistLocal();
+    // A second frame lets the browser emit any restoration scroll events before enabling view autosave.
+    requestAnimationFrame(()=>{suppressViewAutosave=false;});
+    if(startupRecoveryIssue)notify('Saved project data was invalid. Download the recovery copy before continuing.');
+    else if(startupStorageUnavailable)notify('Browser storage is unavailable here. Export JSON regularly to keep a backup.');
+  });
+})();
+</script>
+</body>
+</html>
